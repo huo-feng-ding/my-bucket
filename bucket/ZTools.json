@@ -1,0 +1,77 @@
+{
+  "version": "3.3.0",
+  "description": "一个高性能、可扩展的应用启动器和插件平台 | A High-Performance, Extensible Application Launcher and Plugin Platform",
+  "homepage": "https://github.com/ZToolsCenter/ZTools",
+  "license": "MIT",
+  "url": "https://github.com/ZToolsCenter/ZTools/releases/download/v3.3.0/ZTools-3.3.0-win-x64-setup.exe",
+  "hash": "a594e82e5bd4602652e785538da534f99c79839f67a71c3c1d375d5167149e85",
+  "shortcuts": [
+    [
+      "app\\ZTools.exe",
+      "ZTools"
+    ]
+  ],
+  "installer": {
+    "script": [
+      "$installer = Join-Path $dir \"ZTools-$version-win-x64-setup.exe\"",
+      "$psi = [System.Diagnostics.ProcessStartInfo]::new()",
+      "$psi.FileName = $installer",
+      "$psi.Arguments = \"/S /CurrentUser /D=$dir\\app\"",
+      "$psi.UseShellExecute = $false",
+      "$process = [System.Diagnostics.Process]::Start($psi)",
+      "if (!$process.WaitForExit(600000)) {",
+      "    try { $process.Kill() } catch { }",
+      "    throw 'ZTools installer timed out.'",
+      "}",
+      "if ($process.ExitCode -notin @(0, 1641, 3010)) { throw \"ZTools installer exited with code $($process.ExitCode).\" }",
+      "Remove-Item -LiteralPath $installer -Force -ErrorAction SilentlyContinue",
+      "$targetPath = Join-Path $env:APPDATA 'ZTools'",
+      "$persistTarget = Join-Path $persist_dir 'AppData\\Roaming\\ZTools'",
+      "ensure $persistTarget | Out-Null",
+      "$item = Get-Item -LiteralPath $targetPath -Force -ErrorAction SilentlyContinue",
+      "if ($item) {",
+      "    if ($item.LinkType) {",
+      "        [System.IO.Directory]::Delete($targetPath)",
+      "    } else {",
+      "        Get-ChildItem -LiteralPath $targetPath -Force | Move-Item -Destination $persistTarget -Force",
+      "        Remove-Item -LiteralPath $targetPath -Force -Recurse",
+      "    }",
+      "}",
+      "New-Item -ItemType Junction -Path $targetPath -Target $persistTarget | Out-Null"
+    ]
+  },
+  "pre_uninstall": [
+    "Get-Process -Name 'ZTools' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue",
+    "Start-Sleep -Milliseconds 500"
+  ],
+  "uninstaller": {
+    "script": [
+      "$uninstaller = Join-Path $dir 'app\\Uninstall ZTools.exe'",
+      "if (Test-Path -LiteralPath $uninstaller) {",
+      "    $psi = [System.Diagnostics.ProcessStartInfo]::new()",
+      "    $psi.FileName = $uninstaller",
+      "    $psi.Arguments = '/S'",
+      "    $psi.UseShellExecute = $false",
+      "    $process = [System.Diagnostics.Process]::Start($psi)",
+      "    if (!$process.WaitForExit(300000)) {",
+      "        try { $process.Kill() } catch { }",
+      "    }",
+      "}",
+      "$deadline = (Get-Date).AddSeconds(60)",
+      "while ((Get-Date) -lt $deadline) {",
+      "    $busy = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'Un_*.exe' -and $_.CommandLine -and $_.CommandLine.Contains($dir, [System.StringComparison]::OrdinalIgnoreCase) }",
+      "    $locked = (Get-Process).Where({ $procPath = $null; try { $procPath = $_.Path } catch { $procPath = $null }; $procPath -and $procPath.StartsWith($dir + '\\', [System.StringComparison]::OrdinalIgnoreCase) })",
+      "    if (!$busy -and !$locked) { break }",
+      "    Start-Sleep -Milliseconds 500",
+      "}",
+      "$targetPath = Join-Path $env:APPDATA 'ZTools'",
+      "$item = Get-Item -LiteralPath $targetPath -Force -ErrorAction SilentlyContinue",
+      "if ($item -and $item.LinkType) { [System.IO.Directory]::Delete($targetPath) }",
+      "Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'ztools-updater') -Force -Recurse -ErrorAction SilentlyContinue"
+    ]
+  },
+  "checkver": "github",
+  "autoupdate": {
+    "url": "https://github.com/ZToolsCenter/ZTools/releases/download/v$version/ZTools-$version-win-x64-setup.exe"
+  }
+}
