@@ -63,7 +63,8 @@ jobs:
                     $json.url = $newUrl
 
                     # 同步更新 hash（GitHub Release API 的 digest 为 sha256）
-                    $assetName = ($newUrl -split '/')[-1]
+                    # 部分 manifest 使用 #/ 指定重命名后的文件名，匹配 release asset 时需去掉 fragment
+                    $assetName = (($newUrl -replace '#.*$', '') -split '/')[-1]
                     $asset = $response.assets | Where-Object { $_.name -eq $assetName } | Select-Object -First 1
                     if ($asset -and $asset.digest -match '^sha256:([0-9a-fA-F]{64})$') {
                       $json | Add-Member -MemberType NoteProperty -Name 'hash' -Value $Matches[1].ToLowerInvariant() -Force
